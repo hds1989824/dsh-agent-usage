@@ -50,19 +50,24 @@ export function apply(ctx) {
     if (registered) return;
     const webServer = ctx.get(WEB_SERVER_KEYS[0]) ?? ctx.get(WEB_SERVER_KEYS[1]);
     const connection = ctx.get(CONNECTION_KEYS[0]);
-    if (!webServer || !connection) return;
+    if (!webServer) return;
     registered = true;
 
     ctx.effect(() => webServer.register({
       kind: 'exact',
       path: '/plugins/agent-usage/today',
+      // DSH 0.3+ moved authentication to the route: the framework rejects
+      // anonymous requests before the handler runs. Older versions ignore
+      // this field and still rely on the manual check below.
+      auth: 'required',
       handler: async (req, res) => {
-        // Raw webServer routes do not inherit the Connection authentication
-        // fence, so apply it here before any local log leaves the host.
-        const rejection = connection.requestRejection(req);
-        if (rejection !== undefined) {
-          sendJson(res, rejection, { error: rejection === 401 ? 'unauthorized' : 'forbidden' });
-          return;
+        // Legacy (<=0.2.x) manual fence; removed from connection in 0.3.
+        if (connection && typeof connection.requestRejection === 'function') {
+          const rejection = connection.requestRejection(req);
+          if (rejection !== undefined) {
+            sendJson(res, rejection, { error: rejection === 401 ? 'unauthorized' : 'forbidden' });
+            return;
+          }
         }
         const url = new URL(req.url ?? '/', 'http://localhost');
         const date = url.searchParams.get('date') || undefined;
