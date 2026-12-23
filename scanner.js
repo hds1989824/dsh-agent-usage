@@ -669,74 +669,6 @@ async function scanDshFile(fp, start, end) {
 }
 
 /** Run the scan strategy that fits one platform. */
-/**
- * Amazon Quick stores each profile's sessions in
- * ~/.quickwork/profiles/<profile>/sessions/sessions.db. Return the newest one.
- */
-async function findQuickSessionsDb(home) {
-  const root = join(home, '.quickwork', 'profiles');
-  let entries;
-  try {
-    entries = await readdir(root, { withFileTypes: true });
-  } catch {
-    return null;
-  }
-  const found = [];
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    const p = join(root, entry.name, 'sessions', 'sessions.db');
-    try {
-      const info = await stat(p);
-      if (info.isFile()) found.push({ p, mtime: info.mtimeMs });
-    } catch {
-      // profile without a session store
-    }
-  }
-  if (!found.length) return null;
-  found.sort((a, b) => b.mtime - a.mtime);
-  return found[0].p;
-}
-
-/**
- * Amazon Quick session count. The local DB only holds stubs (message rows are
- * empty and titles are placeholders), and token usage is not stored locally at
- * all, so usage stays zero and the client shows the session count only.
- */
-async function scanQuickDb(dbPath, start, end) {
-  let sqlite;
-  try {
-    sqlite = (await import('node:sqlite')).DatabaseSync;
-  } catch {
-    return { details: [], usage: emptyUsage(), models: {} };
-  }
-  let db;
-  try {
-    db = new sqlite(dbPath, { readOnly: true });
-  } catch {
-    return { details: [], usage: emptyUsage(), models: {} };
-  }
-  try {
-    const rows = db.prepare(`
-      select id, title, created_at, updated_at, message_count, event_count
-      from sessions
-      where (updated_at >= ? and updated_at < ?)
-         or (created_at >= ? and created_at < ?)
-      order by updated_at desc
-    `).all(start, end, start, end);
-    const details = rows.map((r) => ({
-      session: r.id,
-      title: r.title || 'New Conversation',
-      first: r.created_at,
-      last: r.updated_at,
-      usage: emptyUsage(),
-      models: {},
-    }));
-    return { details, usage: emptyUsage(), models: {} };
-  } finally {
-    try { db.close(); } catch { /* ignore */ }
-  }
-}
-
 async function scanPlatform(def, home, start, end) {
   if ((def.kind === 'qwen' || def.kind === 'minimax') && def.db) {
     const dbPath = await def.db();
@@ -745,10 +677,6 @@ async function scanPlatform(def, home, start, end) {
         ? scanQwenDb(dbPath, start, end)
         : scanMiniMaxDb(dbPath, start, end);
     }
-  }
-  if (def.kind === 'amazon-quick' && def.db) {
-    const dbPath = await def.db();
-    if (dbPath) return scanQuickDb(dbPath, start, end);
   }
   if (def.kind === 'minimax') return scanMiniMaxJsonl(home, start, end);
   if (def.kind === 'dsh') {
@@ -927,14 +855,6 @@ function platformDefs(home) {
       label: 'DeepSeek Harness',
       kind: 'dsh',
       files: () => walkSuffix(join(home, '.dsh', 'sessions'), '.jsonl.zstd'),
-    },
-    {
-      // Amazon Quick keeps only session stubs locally; its token usage lives
-      // server-side, so this platform reports the session count only.
-      id: 'amazon-quick',
-      label: 'Amazon Quick',
-      kind: 'amazon-quick',
-      db: () => findQuickSessionsDb(home),
     },
   ];
 }
