@@ -13,8 +13,8 @@ over the current day, week, or month.
   reads, cache hit rate, and total tokens for the selected window.
 - Two donut charts side by side: token share **by agent** and **by model**, each
   with a percentage legend.
-- A per-client table: Claude desktop, Qwen Work, WorkBuddy, MiniMax Code, and
-  DeepSeek Harness.
+- A per-client table: Claude desktop, Qwen Work, WorkBuddy, MiniMax Code,
+  DeepSeek Harness, and Amazon Quick.
 - A per-session detail table (toggleable) with the last-activity time and token
   breakdown of each session active in the window.
 
@@ -36,6 +36,9 @@ the central column.
 - DeepSeek Harness: `~/.dsh/sessions/**/session*.jsonl.zstd` (a concatenation of
   per-write zstd frames; the scanner splits frames, then reads `data.usage` from
   `assistant/message` events)
+- Amazon Quick: `~/.quickwork/profiles/*/sessions/sessions.db` — **session count
+  only**. Amazon Quick keeps just session stubs locally (message rows are empty)
+  and reports its token usage to AWS, so no local token figures exist for it.
 
 Once files whose modification time falls inside the selected window are read, only
 events whose own timestamp falls inside that window are counted. Claude logs

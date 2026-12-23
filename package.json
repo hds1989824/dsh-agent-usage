@@ -1,6 +1,6 @@
 {
   "name": "dsh-agent-usage",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "type": "module",
   "description": "Left-sidebar panel showing today's session count and token consumption for local agent clients (Claude desktop, Qwen Work, WorkBuddy, MiniMax Code, and DeepSeek Harness).",
   "exports": {
